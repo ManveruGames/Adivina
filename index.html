@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adivina Quién — Biblia (Multijugador)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<style>
+  :root{--bg-1:#23312e;--bg-2:#2c403a;--card:#fdf4e3;--card-edge:#e3cfa6;--ink:#2a2118;--coral:#d2772f;--teal:#2f9c8f;--gold:#e0b53c;--muted:#9bb0aa;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:'Nunito',system-ui,sans-serif;background:radial-gradient(circle at 18% 0%,var(--bg-2),transparent 60%),radial-gradient(circle at 100% 100%,var(--bg-2),transparent 55%),var(--bg-1);color:var(--card);min-height:100vh;padding:18px 14px 40px;}
+  .wrap{max-width:900px;margin:0 auto;}
+  .hidden{display:none !important;}
+  h1{font-family:'Fredoka',sans-serif;font-weight:700;margin:0;font-size:clamp(24px,5.5vw,38px);line-height:1.05;color:var(--gold);letter-spacing:.5px;text-shadow:2px 2px 0 rgba(0,0,0,.25);}
+  h1 .sub{display:block;font-size:.36em;color:var(--card);font-weight:500;letter-spacing:2.5px;opacity:.82;margin-top:5px;}
+  button.act{font-family:'Fredoka',sans-serif;font-weight:600;cursor:pointer;border:none;border-radius:999px;padding:9px 16px;font-size:14px;color:var(--ink);background:var(--gold);box-shadow:0 3px 0 #b48f25;transition:transform .08s,box-shadow .08s;}
+  button.act:hover{transform:translateY(1px);box-shadow:0 2px 0 #b48f25;}
+  button.act:active{transform:translateY(3px);box-shadow:0 0 0 #b48f25;}
+  button.act:disabled{opacity:.45;cursor:not-allowed;box-shadow:0 3px 0 #b48f25;transform:none;}
+  button.act.ghost{background:transparent;color:var(--card);border:1.5px solid rgba(255,255,255,.3);box-shadow:none;}
+  button.act.ghost:hover{background:rgba(255,255,255,.08);transform:none;}
+
+  /* HOME */
+  .home{max-width:520px;margin:6vh auto 0;text-align:center;}
+  .home h1{margin-bottom:26px;}
+  .modes{display:flex;flex-direction:column;gap:14px;margin-top:10px;}
+  .mode-btn{cursor:pointer;text-align:left;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);border-radius:16px;padding:16px 18px;transition:transform .1s,background .15s;display:flex;gap:14px;align-items:center;}
+  .mode-btn:hover{background:rgba(0,0,0,.32);transform:translateY(-2px);}
+  .mode-btn .ico{font-size:30px;line-height:1;}
+  .mode-btn .t{font-family:'Fredoka';font-size:18px;color:var(--gold);}
+  .mode-btn .d{font-size:13px;opacity:.8;margin-top:2px;line-height:1.35;}
+  .home .foot{font-size:12px;opacity:.6;margin-top:22px;line-height:1.5;}
+
+  /* GENERIC CENTER PANELS */
+  .center{max-width:520px;margin:7vh auto 0;text-align:center;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:26px 22px;}
+  .center h2{font-family:'Fredoka';color:var(--gold);margin:0 0 8px;font-size:24px;}
+  .center p{font-size:14px;line-height:1.5;opacity:.9;margin:8px 0;}
+  .codebox{font-family:'Fredoka';font-size:30px;letter-spacing:4px;background:var(--card);color:var(--ink);border-radius:12px;padding:12px 18px;display:inline-block;margin:8px 0;user-select:all;}
+  .field{display:flex;gap:8px;justify-content:center;margin:14px 0;flex-wrap:wrap;}
+  .field input{font-family:'Fredoka';font-size:20px;letter-spacing:3px;text-transform:uppercase;width:170px;text-align:center;border-radius:10px;border:2px solid var(--card-edge);padding:10px;background:#fff7ea;color:var(--ink);}
+  .status{font-size:14px;opacity:.85;margin-top:10px;min-height:20px;}
+  .reveal-face{width:120px;margin:14px auto;border-radius:14px;overflow:hidden;border:3px solid var(--gold);background:#fff7ea;}
+  .reveal-face svg{display:block;width:100%;}
+  .reveal-name{font-family:'Fredoka';font-size:22px;color:var(--gold);}
+
+  /* GAME */
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px;}
+  .turnflag{font-family:'Fredoka';font-size:15px;padding:7px 14px;border-radius:999px;font-weight:600;}
+  .turnflag.you{background:var(--teal);color:#fff;}
+  .turnflag.them{background:rgba(0,0,0,.3);color:var(--card);}
+  .stats{display:flex;gap:9px;margin-left:auto;align-items:center;flex-wrap:wrap;}
+  .pill{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.12);padding:6px 12px;border-radius:999px;font-weight:800;font-size:13px;}
+  .pill b{color:var(--gold);font-family:'Fredoka';}
+
+  .panel{background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:13px;margin-bottom:14px;}
+  .panel .lead{font-family:'Fredoka';font-size:14px;margin:0 0 10px;opacity:.92;}
+  .qsection{margin-bottom:8px;border-top:1px solid rgba(255,255,255,.07);padding-top:8px;}
+  .qsection:first-of-type{border-top:none;padding-top:0;}
+  .qsection h4{font-family:'Fredoka';font-weight:500;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);opacity:.9;margin:0 0 8px;cursor:pointer;user-select:none;display:flex;align-items:center;gap:7px;}
+  .qsection h4::before{content:"▾";font-size:9px;transition:transform .2s;}
+  .qsection.collapsed h4::before{transform:rotate(-90deg);}
+  .qsection.collapsed .qgrid{display:none;}
+  .qgrid{display:flex;flex-wrap:wrap;gap:7px;}
+  .q{cursor:pointer;border:none;border-radius:10px;padding:7px 11px;font-size:13px;font-weight:700;font-family:'Nunito';background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--card-edge);transition:transform .07s,box-shadow .07s,opacity .2s;}
+  .q:hover{transform:translateY(1px);box-shadow:0 1px 0 var(--card-edge);}
+  .q.asked{opacity:.4;text-decoration:line-through;cursor:default;}
+  .panel.locked{opacity:.5;pointer-events:none;}
+
+  .answer{margin-top:10px;display:none;align-items:center;gap:12px;border-radius:12px;padding:11px 14px;font-weight:800;animation:pop .25s ease;}
+  .answer.show{display:flex;}
+  .answer .verdict{font-family:'Fredoka';font-size:22px;padding:2px 14px;border-radius:8px;}
+  .answer.yes{background:rgba(47,156,143,.18);border:1px solid var(--teal);}.answer.yes .verdict{background:var(--teal);color:#fff;}
+  .answer.no{background:rgba(210,119,47,.16);border:1px solid var(--coral);}.answer.no .verdict{background:var(--coral);color:#fff;}
+  .answer .txt{font-size:14px;line-height:1.3;}
+  .answer button.mini{margin-left:auto;cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-family:'Fredoka';font-size:13px;background:rgba(0,0,0,.3);color:var(--card);}
+  @keyframes pop{from{transform:scale(.96);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+  .log{background:rgba(0,0,0,.2);border-radius:12px;padding:10px 13px;margin-bottom:12px;font-size:13.5px;line-height:1.5;min-height:20px;}
+  .log .me{color:#9fe0d6;}.log .op{color:#f3c08a;}
+
+  .mode-msg{display:none;text-align:center;font-family:'Fredoka';font-size:15px;color:var(--gold);margin:2px 0 12px;cursor:pointer;}
+  .mode-msg.show{display:block;}
+  .controls{display:flex;gap:10px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;}
+
+  .board{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;}
+  @media(max-width:760px){.board{grid-template-columns:repeat(4,1fr);gap:8px;}}
+  @media(max-width:470px){.board{grid-template-columns:repeat(3,1fr);gap:7px;}}
+  .card{perspective:700px;cursor:pointer;}
+  .card-inner{position:relative;width:100%;transition:transform .45s;transform-style:preserve-3d;}
+  .card.down .card-inner{transform:rotateY(180deg);}
+  .face,.back{position:relative;border-radius:12px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:2px solid var(--card-edge);box-shadow:0 4px 9px rgba(0,0,0,.32);}
+  .back{position:absolute;inset:0;transform:rotateY(180deg);display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#1d4039 0 9px,#21463e 9px 18px);border-color:#13302a;color:var(--gold);}
+  .back span{font-family:'Fredoka';font-size:30px;opacity:.55;}
+  .card svg{display:block;width:100%;height:auto;}
+  .name{text-align:center;font-family:'Fredoka';font-weight:600;font-size:12.5px;color:var(--ink);padding:5px 2px 6px;}
+  .card.guessing .face{box-shadow:0 0 0 3px var(--gold),0 4px 9px rgba(0,0,0,.32);}
+  .card.guessing:hover .face{box-shadow:0 0 0 4px var(--coral),0 4px 12px rgba(0,0,0,.4);}
+
+  .secret-row{display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:11px 14px;}
+  .secret-row .label{font-family:'Fredoka';font-size:14px;opacity:.85;}
+  .secret-card{width:70px;border-radius:9px;overflow:hidden;border:2px solid var(--gold);background:#fff7ea;display:none;}
+  .secret-card.show{display:block;}.secret-card svg{display:block;width:100%;}
+  .secret-hidden{width:70px;height:82px;border-radius:9px;border:2px dashed rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Fredoka';font-size:28px;color:var(--muted);}
+
+  .overlay{position:fixed;inset:0;background:rgba(15,26,23,.84);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  .overlay.show{display:flex;animation:pop .3s ease;}
+  .modal{background:var(--card);color:var(--ink);border-radius:20px;padding:26px 24px;max-width:340px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5);}
+  .modal h2{font-family:'Fredoka';margin:0 0 6px;font-size:26px;}
+  .modal h2.win{color:var(--teal);}.modal h2.lose{color:var(--coral);}
+  .modal .rsvg{width:110px;margin:8px auto 12px;border-radius:12px;overflow:hidden;border:2px solid var(--card-edge);}
+  .modal .rsvg svg{display:block;width:100%;}
+  .modal p{font-size:15px;line-height:1.45;margin:0 0 18px;}
+  .modal p b{color:var(--coral);}
+  .backbtn{position:fixed;top:12px;left:12px;z-index:20;}
+</style>
+</head>
+<body>
+
+<!-- ===== HOME ===== -->
+<div id="screen-home" class="wrap">
+  <div class="home">
+    <h1>Adivina Quién<span class="sub">PERSONAJES DE LA BIBLIA</span></h1>
+    <div class="modes">
+      <div class="mode-btn" data-mode="cpu"><div class="ico">🤖</div><div><div class="t">Contra la máquina</div><div class="d">Tú y la máquina compiten: gana quien adivine primero el personaje del otro.</div></div></div>
+      <div class="mode-btn" data-mode="local"><div class="ico">👥</div><div><div class="t">2 jugadores · mismo dispositivo</div><div class="d">Por turnos, pasándose el teléfono. Cada quien adivina al personaje del otro.</div></div></div>
+      <div class="mode-btn" data-mode="online"><div class="ico">🌐</div><div><div class="t">En línea · 2 dispositivos</div><div class="d">Crea una sala y comparte el código. (Requiere abrir el archivo descargado o en un hosting.)</div></div></div>
+    </div>
+    <div class="foot">Hay 50 personajes en la bolsa; cada partida usa 24 al azar.</div>
+  </div>
+</div>
+
+<!-- ===== ONLINE LOBBY ===== -->
+<div id="screen-online" class="wrap hidden">
+  <button class="act ghost backbtn" onclick="goHome()">← Volver</button>
+  <div class="center">
+    <h2>Jugar en línea</h2>
+    <div id="onlineChoice">
+      <p>Un jugador crea la sala y le pasa el código al otro.</p>
+      <div class="field"><button class="act" id="createRoom">Crear sala</button></div>
+      <p style="opacity:.6">— o —</p>
+      <div class="field"><input id="joinCode" placeholder="CÓDIGO" maxlength="6"><button class="act" id="joinRoom">Unirme</button></div>
+    </div>
+    <div id="onlineWait" class="hidden">
+      <p>Comparte este código con el otro jugador:</p>
+      <div class="codebox" id="myCode">····</div>
+      <div class="status" id="onlineStatus">Esperando a que se conecte…</div>
+    </div>
+    <div class="status" id="onlineErr" style="color:#f3a08a"></div>
+  </div>
+</div>
+
+<!-- ===== PRIVACY / REVEAL ===== -->
+<div id="screen-privacy" class="wrap hidden">
+  <div class="center">
+    <h2 id="privTitle">Pasa el dispositivo</h2>
+    <p id="privText">Toca para continuar.</p>
+    <div class="reveal-face hidden" id="privFace"></div>
+    <div class="reveal-name hidden" id="privName"></div>
+    <div class="field"><button class="act" id="privBtn">Continuar</button></div>
+  </div>
+</div>
+
+<!-- ===== GAME ===== -->
+<div id="screen-game" class="wrap hidden">
+  <header>
+    <div class="turnflag them" id="turnFlag">…</div>
+    <div class="stats">
+      <span class="pill">En pie: <b id="upcount">24</b></span>
+      <button class="act ghost" onclick="goHome()">Salir</button>
+    </div>
+  </header>
+
+  <div class="log" id="log"></div>
+
+  <div class="panel" id="panel">
+    <p class="lead" id="panelLead">Es tu turno: haz <b>una</b> pregunta.</p>
+    <div id="qgrid"></div>
+    <div class="answer" id="answer">
+      <span class="verdict" id="verdict">SÍ</span>
+      <span class="txt" id="answerTxt"></span>
+      <button class="mini" id="autoFlip">Bajar las que no coinciden</button>
+    </div>
+  </div>
+
+  <div class="mode-msg" id="modeMsg">🎯 Toca al personaje que crees que es el secreto del rival. (Toca aquí para cancelar)</div>
+
+  <div class="controls">
+    <button class="act" id="guessBtn">🎯 Acusar</button>
+    <button class="act" id="endTurnBtn" disabled>Terminar turno ▸</button>
+    <button class="act ghost" id="resetFlips">Levantar mis cartas</button>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="secret-row">
+    <span class="label">Tu personaje (el que el rival debe adivinar):</span>
+    <div class="secret-hidden" id="secretHidden">?</div>
+    <div class="secret-card" id="secretCard"></div>
+    <button class="act ghost" id="revealBtn">Mostrar / ocultar</button>
+  </div>
+</div>
+
+<!-- ===== END OVERLAY ===== -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">¡Ganaste!</h2>
+    <div class="rsvg" id="modalFace"></div>
+    <p id="modalText"></p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button class="act" id="playAgain">Jugar otra vez</button>
+      <button class="act ghost" onclick="goHome()">Menú</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================== DATOS ===================== */
+const POOL = [
+  {name:"Abrahán",g:"m",robe:"brown",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"tan",life:["gen","anc","dream","egypt","renamed"]},
+  {name:"Moisés",g:"m",robe:"red",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"medium",life:["prophet","moses","egypt","song"]},
+  {name:"Noé",g:"m",robe:"green",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"tan",life:["gen","animal"]},
+  {name:"Samuel",g:"m",robe:"white",bl:"long",bc:"gray",hair:"gray",long:false,head:"none",skin:"light",life:["prophet","judge","knewDavid"]},
+  {name:"Ezequiel",g:"m",robe:"gray",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"medium",life:["prophet","captive","dream"]},
+  {name:"Matusalén",g:"m",robe:"white",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"tan",life:["gen"]},
+  {name:"Aarón",g:"m",robe:"blue",bl:"short",bc:"white",hair:"white",long:false,head:"none",skin:"medium",life:["priest","moses","egypt"]},
+  {name:"Isaías",g:"m",robe:"purple",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"tan",life:["prophet","dream"]},
+  {name:"Elías",g:"m",robe:"brown",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"deep",life:["prophet","animal"]},
+  {name:"Jacob",g:"m",robe:"green",bl:"long",bc:"gray",hair:"gray",long:false,head:"none",skin:"tan",life:["gen","anc","dream","betrayed","egypt","renamed"]},
+  {name:"Job",g:"m",robe:"gray",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"medium",life:[]},
+  {name:"Zacarías",g:"m",robe:"white",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"light",life:["prophet","priest","dream"]},
+  {name:"Jeremías",g:"m",robe:"white",bl:"long",bc:"gray",hair:"gray",long:false,head:"none",skin:"tan",life:["prophet","captive","egypt"]},
+  {name:"Melquisedec",g:"m",robe:"gold",bl:"long",bc:"white",hair:"white",long:false,head:"crown",skin:"medium",life:["royal","priest","gen"]},
+  {name:"Jetró",g:"m",robe:"orange",bl:"long",bc:"gray",hair:"gray",long:false,head:"turban",skin:"deep",life:["priest","moses"]},
+  {name:"Malaquías",g:"m",robe:"blue",bl:"short",bc:"white",hair:"white",long:false,head:"none",skin:"medium",life:["prophet"]},
+  {name:"Lot",g:"m",robe:"brown",bl:"long",bc:"gray",hair:"gray",long:false,head:"none",skin:"tan",life:["gen"]},
+  {name:"Labán",g:"m",robe:"red",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"light",life:["gen"]},
+  {name:"Miqueas",g:"m",robe:"green",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"tan",life:["prophet"]},
+  {name:"Tobías",g:"m",robe:"blue",bl:"long",bc:"white",hair:"white",long:false,head:"none",skin:"medium",life:["animal"]},
+  {name:"José",g:"m",robe:"multi",bl:"none",bc:null,hair:"brown",long:true,head:"none",skin:"medium",life:["gen","captive","dream","betrayed","egypt"]},
+  {name:"David",g:"m",robe:"blue",bl:"none",bc:null,hair:"blonde",long:false,head:"none",skin:"light",life:["royal","anc","song"]},
+  {name:"Sansón",g:"m",robe:"brown",bl:"none",bc:null,hair:"black",long:true,head:"none",skin:"tan",life:["judge","diedV","captive","animal","betrayed"]},
+  {name:"Daniel",g:"m",robe:"red",bl:"short",bc:"black",hair:"black",long:false,head:"none",skin:"medium",life:["prophet","captive","animal","dream"]},
+  {name:"Jonás",g:"m",robe:"green",bl:"short",bc:"black",hair:"black",long:false,head:"none",skin:"tan",life:["prophet","animal"]},
+  {name:"Isaac",g:"m",robe:"yellow",bl:"short",bc:"brown",hair:"brown",long:false,head:"none",skin:"medium",life:["gen","anc","betrayed"]},
+  {name:"Salomón",g:"m",robe:"purple",bl:"short",bc:"black",hair:"black",long:false,head:"crown",skin:"medium",life:["royal","anc","dream","song"]},
+  {name:"Gedeón",g:"m",robe:"brown",bl:"short",bc:"brown",hair:"brown",long:false,head:"none",skin:"tan",life:["judge"]},
+  {name:"Absalón",g:"m",robe:"red",bl:"none",bc:null,hair:"blonde",long:true,head:"none",skin:"light",life:["royal","diedV","knewDavid"]},
+  {name:"Benjamín",g:"m",robe:"orange",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"light",life:["gen","egypt"]},
+  {name:"Esaú",g:"m",robe:"brown",bl:"long",bc:"red",hair:"red",long:false,head:"none",skin:"tan",life:["gen","betrayed"]},
+  {name:"Nehemías",g:"m",robe:"blue",bl:"short",bc:"black",hair:"black",long:false,head:"none",skin:"medium",life:["captive"]},
+  {name:"Jonatán",g:"m",robe:"green",bl:"short",bc:"brown",hair:"brown",long:false,head:"none",skin:"tan",life:["royal","diedV","knewDavid"]},
+  {name:"Goliat",g:"m",robe:"gray",bl:"long",bc:"black",hair:"black",long:false,head:"helmet",skin:"deep",life:["diedV","knewDavid"]},
+  {name:"Balaam",g:"m",robe:"yellow",bl:"short",bc:"gray",hair:"gray",long:false,head:"none",skin:"tan",life:["prophet","moses","animal","dream"]},
+  {name:"Sara",g:"f",robe:"white",bl:"none",bc:null,hair:"gray",long:false,head:"none",skin:"light",life:["gen","egypt","renamed"]},
+  {name:"Rebeca",g:"f",robe:"blue",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"medium",life:["gen"]},
+  {name:"Raquel",g:"f",robe:"green",bl:"none",bc:null,hair:"black",long:false,head:"none",skin:"tan",life:["gen"]},
+  {name:"Lea",g:"f",robe:"gray",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"medium",life:["gen"]},
+  {name:"María",g:"f",robe:"white",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"light",life:["prophet","moses","egypt","song"]},
+  {name:"Rut",g:"f",robe:"brown",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"tan",life:["anc"]},
+  {name:"Noemí",g:"f",robe:"gray",bl:"none",bc:null,hair:"white",long:false,head:"none",skin:"light",life:[]},
+  {name:"Esther",g:"f",robe:"purple",bl:"none",bc:null,hair:"black",long:false,head:"crown",skin:"medium",life:["royal","captive"]},
+  {name:"Débora",g:"f",robe:"green",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"tan",life:["prophet","judge","song"]},
+  {name:"Dalila",g:"f",robe:"red",bl:"none",bc:null,hair:"black",long:false,head:"none",skin:"medium",life:[]},
+  {name:"Abigail",g:"f",robe:"yellow",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"tan",life:["knewDavid"]},
+  {name:"Jael",g:"f",robe:"blue",bl:"none",bc:null,hair:"black",long:false,head:"none",skin:"medium",life:[]},
+  {name:"Ana",g:"f",robe:"white",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"light",life:["song"],eyesClosed:true},
+  {name:"Mical",g:"f",robe:"pink",bl:"none",bc:null,hair:"brown",long:false,head:"tiara",skin:"light",life:["royal","knewDavid"]},
+  {name:"Rahab",g:"f",robe:"red",bl:"none",bc:null,hair:"brown",long:false,head:"none",skin:"medium",life:["anc"]}
+];
+const ROBE={red:"#c0392b",blue:"#2f5fa6",green:"#4f7f3f",yellow:"#e0b53c",orange:"#d2772f",purple:"#6f4296",white:"#efe9dc",brown:"#7a5230",gray:"#8b8b8b",pink:"#d98aa8",gold:"#d4a92a"};
+const ROBE_SHADE={red:"#9e2f23",blue:"#264d86",green:"#406834",yellow:"#bd9530",orange:"#ad6126",purple:"#5a3580",white:"#d8d0bd",brown:"#5f3f24",gray:"#727272",pink:"#bd6f8d",gold:"#b48f23"};
+const SKIN={light:"#f0c49a",medium:"#cf9460",tan:"#b3743c",deep:"#875a32"};
+const SKIN_SHADE={light:"#dca97c",medium:"#b67a4a",tan:"#955d2c",deep:"#6e4625"};
+const HAIRC={white:"#efe9df",gray:"#c4c2bb",black:"#2c2a2e",brown:"#6e4326",blonde:"#e6bf57",red:"#b5532a"};
+const BG="#ead9b8";
+
+function drawFace(c,idx){
+  const skin=SKIN[c.skin],shade=SKIN_SHADE[c.skin],robe=ROBE[c.robe]||"#888",robeS=ROBE_SHADE[c.robe]||"#666";
+  const hair=HAIRC[c.hair]||"#2c2a2e",beard=c.bc?HAIRC[c.bc]:null;
+  const beardStroke=(c.bc==="white"||c.bc==="gray")?"#cfc8b8":"rgba(0,0,0,.12)";
+  let s='<svg viewBox="0 0 120 140" xmlns="http://www.w3.org/2000/svg">';
+  s+=`<rect width="120" height="140" fill="${BG}"/>`;
+  const TUNIC="M16 140 L16 120 Q16 104 38 99 L82 99 Q104 104 104 120 L104 140 Z";
+  if(c.g==="f"){
+    s+=`<path d="M40 140 L40 110 Q60 104 80 110 L80 140 Z" fill="${robeS}"/>`;
+    s+=`<ellipse cx="60" cy="76" rx="33" ry="38" fill="${skin}" stroke="rgba(0,0,0,.12)"/>`;
+    s+=`<path d="M38 70 Q60 58 82 70 Q60 66 38 70 Z" fill="${hair}"/>`;
+    s+=`<path d="M14 140 L18 62 Q24 33 60 31 Q96 33 102 62 L106 140 L84 140 L84 92 Q84 66 60 66 Q36 66 36 92 L36 140 Z" fill="${robe}" stroke="${robeS}" stroke-width="1"/>`;
+    feats();
+  } else {
+    if(c.long) s+=`<path d="M16 140 L18 60 Q24 30 60 28 Q96 30 102 60 L104 140 L86 140 L86 96 Q86 66 60 66 Q34 66 34 96 L34 140 Z" fill="${hair}"/>`;
+    if(c.robe==="multi"){
+      const cols=["#c0392b","#2f5fa6","#e0b53c","#4f7f3f","#6f4296"];
+      s+=`<clipPath id="t${idx}"><path d="${TUNIC}"/></clipPath><g clip-path="url(#t${idx})">`;
+      for(let k=0;k<5;k++) s+=`<rect x="${16+k*18}" y="97" width="18" height="44" fill="${cols[k]}"/>`;
+      s+=`</g><path d="${TUNIC}" fill="none" stroke="${robeS}" stroke-width="1"/>`;
+    } else s+=`<path d="${TUNIC}" fill="${robe}" stroke="${robeS}" stroke-width="1"/>`;
+    s+=`<rect x="51" y="100" width="18" height="14" rx="5" fill="${shade}"/>`;
+    s+=`<circle cx="25" cy="78" r="7" fill="${skin}"/><circle cx="95" cy="78" r="7" fill="${skin}"/>`;
+    s+=`<ellipse cx="60" cy="74" rx="35" ry="40" fill="${skin}" stroke="rgba(0,0,0,.12)"/>`;
+    if(c.bl==="long") s+=`<path d="M28 78 Q28 104 40 122 Q49 134 60 136 Q71 134 80 122 Q92 104 92 78 Q92 104 60 108 Q28 104 28 78 Z" fill="${beard}" stroke="${beardStroke}" stroke-width="1"/>`;
+    else if(c.bl==="short") s+=`<path d="M30 80 Q30 108 60 112 Q90 108 90 80 Q90 100 60 102 Q30 100 30 80 Z" fill="${beard}" stroke="${beardStroke}" stroke-width="1"/>`;
+    if(c.head!=="helmet"&&c.head!=="turban") s+=`<path d="M24 70 C22 30 98 30 96 70 C92 50 84 44 84 44 C82 52 72 52 60 52 C48 52 38 52 36 44 C36 44 28 50 24 70 Z" fill="${hair}"/>`;
+    feats();
+  }
+  function feats(){
+    const eye="#4a3322";
+    s+=`<path d="M40 64 Q47 60 54 64" stroke="${beard||hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    s+=`<path d="M66 64 Q73 60 80 64" stroke="${beard||hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    if(c.eyesClosed){
+      s+=`<path d="M41 73 Q47 77 53 73" stroke="#3a2a18" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+      s+=`<path d="M67 73 Q73 77 79 73" stroke="#3a2a18" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    } else {
+      s+=`<ellipse cx="47" cy="74" rx="6" ry="7" fill="#fff"/><circle cx="47" cy="75" r="3.4" fill="${eye}"/><circle cx="47" cy="75" r="1.5" fill="#140f08"/>`;
+      s+=`<ellipse cx="73" cy="74" rx="6" ry="7" fill="#fff"/><circle cx="73" cy="75" r="3.4" fill="${eye}"/><circle cx="73" cy="75" r="1.5" fill="#140f08"/>`;
+    }
+    s+=`<path d="M60 80 Q57 89 55 91 Q60 93 63 91" stroke="${shade}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
+    s+=`<path d="M49 99 Q60 107 71 99" stroke="#9c4a3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    if(c.bl!=="none"&&c.g==="m") s+=`<path d="M47 93 Q60 89 73 93 Q60 100 47 93 Z" fill="${beard}"/>`;
+    if(c.head==="crown"){
+      s+=`<path d="M34 44 L34 26 L43 36 L51 22 L60 34 L69 22 L77 36 L86 26 L86 44 Z" fill="#d4a92a" stroke="#a8821c" stroke-width="1.2" stroke-linejoin="round"/>`;
+      s+=`<circle cx="51" cy="33" r="2" fill="#c0392b"/><circle cx="60" cy="35" r="2" fill="#2f5fa6"/><circle cx="69" cy="33" r="2" fill="#c0392b"/>`;
+    } else if(c.head==="tiara"){
+      s+=`<path d="M40 50 Q60 36 80 50 L80 54 Q60 46 40 54 Z" fill="#cdd2d8" stroke="#9aa0a8" stroke-width="1"/><circle cx="60" cy="44" r="2.4" fill="#7fc4d6"/>`;
+    } else if(c.head==="helmet"){
+      s+=`<path d="M26 64 Q26 26 60 24 Q94 26 94 64 L86 64 Q86 38 60 38 Q34 38 34 64 Z" fill="#9aa0a8" stroke="#6f757c" stroke-width="1.4"/>`;
+      s+=`<rect x="56" y="46" width="8" height="34" rx="3" fill="#9aa0a8" stroke="#6f757c" stroke-width="1"/><path d="M60 24 Q60 8 66 12 Q70 16 64 24 Z" fill="#c0392b"/>`;
+    } else if(c.head==="turban"){
+      s+=`<path d="M26 60 Q26 30 60 28 Q94 30 94 60 Q94 44 60 44 Q26 44 26 60 Z" fill="#e6dcc2" stroke="#c7b894" stroke-width="1"/>`;
+      s+=`<path d="M30 52 Q60 44 90 52" stroke="#c7b894" stroke-width="2" fill="none"/><path d="M32 58 Q60 50 88 58" stroke="#c7b894" stroke-width="2" fill="none"/>`;
+    }
+  }
+  s+='</svg>'; return s;
+}
+
+/* ===================== PREGUNTAS ===================== */
+const QSECTIONS=[
+  {title:"Túnica o velo",qs:[
+    {label:"Viste de rojo",test:c=>c.robe==="red"},{label:"Viste de azul",test:c=>c.robe==="blue"},
+    {label:"Viste de verde",test:c=>c.robe==="green"},{label:"Viste de amarillo/oro",test:c=>c.robe==="yellow"||c.robe==="gold"},
+    {label:"Viste de morado",test:c=>c.robe==="purple"},{label:"Viste de blanco",test:c=>c.robe==="white"},
+    {label:"Viste de café",test:c=>c.robe==="brown"},{label:"Viste de gris",test:c=>c.robe==="gray"},
+    {label:"Viste de naranja",test:c=>c.robe==="orange"},{label:"Túnica de muchos colores",test:c=>c.robe==="multi"},
+  ]},
+  {title:"Apariencia",qs:[
+    {label:"Es mujer",test:c=>c.g==="f"},{label:"Tiene barba",test:c=>c.bl!=="none"},
+    {label:"Tiene barba larga",test:c=>c.bl==="long"},{label:"Barba blanca o canosa",test:c=>c.bc==="white"||c.bc==="gray"},
+    {label:"Barba oscura",test:c=>c.bc==="black"||c.bc==="brown"||c.bc==="red"},{label:"Cabello largo y suelto",test:c=>c.long===true},
+    {label:"Cabello blanco o cano",test:c=>c.hair==="white"||c.hair==="gray"},{label:"Lleva corona o diadema",test:c=>c.head==="crown"||c.head==="tiara"},
+  ]},
+  {title:"Su papel",qs:[
+    {label:"Fue profeta o profetisa",test:c=>c.life.includes("prophet")},{label:"Fue rey, reina o de la realeza",test:c=>c.life.includes("royal")},
+    {label:"Fue sacerdote",test:c=>c.life.includes("priest")},{label:"Fue juez de Israel",test:c=>c.life.includes("judge")},
+  ]},
+  {title:"Su historia",qs:[
+    {label:"Aparece en el libro del Génesis",test:c=>c.life.includes("gen")},{label:"Vivió en tiempos de Moisés",test:c=>c.life.includes("moses")},
+    {label:"Estuvo en Egipto",test:c=>c.life.includes("egypt")},{label:"Es antepasado de Jesús",test:c=>c.life.includes("anc")},
+    {label:"Conoció al rey David",test:c=>c.life.includes("knewDavid")},{label:"Murió en batalla o de muerte violenta",test:c=>c.life.includes("diedV")},
+    {label:"Estuvo preso, esclavo o en el exilio",test:c=>c.life.includes("captive")},{label:"Fue traicionado o engañado",test:c=>c.life.includes("betrayed")},
+    {label:"Tuvo un sueño o visión importante",test:c=>c.life.includes("dream")},{label:"Dios le cambió el nombre",test:c=>c.life.includes("renamed")},
+    {label:"Cantó o escribió un cántico o salmo",test:c=>c.life.includes("song")},{label:"En su historia hay un animal famoso",test:c=>c.life.includes("animal")},
+  ]},
+];
+const QFLAT=[]; QSECTIONS.forEach(s=>s.qs.forEach(q=>{q.id=QFLAT.length;QFLAT.push(q);}));
+
+/* ===================== ESTADO ===================== */
+let MODE=null;                 // 'cpu' | 'local' | 'online'
+let TABLE=[];                  // 24 personajes
+let P=[null,null];             // [{secret, flipped:Set, name}]  P[0]=local, P[1]=oponente
+let turn=0;                    // 0 = turno del jugador local (o J1 en local)
+let viewer=0;                  // qué tablero se muestra (en local cambia)
+let askedThisTurn=false;
+let guessMode=false, gameOver=false;
+let cpuCand=[], cpuAsked=new Set();
+// online
+let peer=null, conn=null, isHost=false, awaiting=false;
+
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function showScreen(n){["home","online","privacy","game"].forEach(s=>$("screen-"+s).classList.toggle("hidden",s!==n));}
+
+/* ===================== HOME ===================== */
+document.querySelectorAll(".mode-btn").forEach(b=>b.addEventListener("click",()=>chooseMode(b.dataset.mode)));
+function goHome(){ if(conn){try{conn.close();}catch(e){}} if(peer){try{peer.destroy();}catch(e){}} conn=null;peer=null;
+  gameOver=false; $("overlay").classList.remove("show"); MODE=null; showScreen("home"); }
+
+function chooseMode(m){
+  MODE=m;
+  if(m==="online"){ setupOnlineLobby(); showScreen("online"); return; }
+  // cpu o local: generar tablero y secretos
+  newTableAndSecrets();
+  if(m==="cpu"){ P[1].name="La máquina"; cpuCand=[...Array(TABLE.length).keys()]; cpuAsked=new Set(); turn=0; viewer=0; startGameView(); }
+  else { P[0].name="Jugador 1"; P[1].name="Jugador 2"; turn=0; viewer=0; goPrivacy(); }
+}
+
+function newTableAndSecrets(){
+  TABLE=shuffle([...Array(POOL.length).keys()]).slice(0,24).map(i=>POOL[i]);
+  let a=Math.floor(Math.random()*TABLE.length), b;
+  do{ b=Math.floor(Math.random()*TABLE.length); }while(b===a);
+  P=[{secret:a,flipped:new Set(),name:"Tú"},{secret:b,flipped:new Set(),name:"Rival"}];
+}
+
+/* ===================== ONLINE LOBBY ===================== */
+function setupOnlineLobby(){
+  $("onlineChoice").classList.remove("hidden"); $("onlineWait").classList.add("hidden");
+  $("onlineErr").textContent=""; $("onlineStatus").textContent="Esperando a que se conecte…";
+  if(typeof Peer==="undefined"){ $("onlineErr").textContent="No se pudo cargar la librería de conexión. Abre el archivo descargado o en un hosting con internet."; }
+}
+const PREFIX="adivinaquienbiblia-";
+function randCode(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let r="";for(let i=0;i<5;i++)r+=c[Math.floor(Math.random()*c.length)];return r;}
+
+$("createRoom").addEventListener("click",()=>{
+  if(typeof Peer==="undefined") return;
+  isHost=true; const code=randCode();
+  $("onlineChoice").classList.add("hidden"); $("onlineWait").classList.remove("hidden"); $("myCode").textContent=code;
+  try{
+    peer=new Peer(PREFIX+code);
+    peer.on("error",e=>{ $("onlineErr").textContent="Error: "+(e.type||e.message||e)+". Intenta crear otra sala."; });
+    peer.on("connection",c=>{ conn=c; bindConn(); conn.on("open",()=>{
+        $("onlineStatus").textContent="¡Conectado! Preparando partida…";
+        // host arma el tablero y reparte secretos
+        newTableAndSecrets();
+        const tIdx=TABLE.map(ch=>POOL.indexOf(ch));
+        conn.send({t:"init",table:tIdx,yourSecret:P[1].secret}); // el invitado recibe SU secreto (P[1] del host)
+        P[0].name="Tú (anfitrión)"; P[1].name="Rival";
+        turn=0; viewer=0; startGameView();
+      });
+    });
+  }catch(e){ $("onlineErr").textContent="No se pudo crear la sala: "+e; }
+});
+
+$("joinRoom").addEventListener("click",()=>{
+  if(typeof Peer==="undefined") return;
+  const code=($("joinCode").value||"").trim().toUpperCase();
+  if(code.length<4){ $("onlineErr").textContent="Escribe el código de la sala."; return; }
+  isHost=false;
+  $("onlineChoice").classList.add("hidden"); $("onlineWait").classList.remove("hidden");
+  $("myCode").textContent=code; $("onlineStatus").textContent="Conectando…";
+  try{
+    peer=new Peer();
+    peer.on("error",e=>{ $("onlineErr").textContent="No se pudo conectar ("+(e.type||e)+"). Revisa el código."; });
+    peer.on("open",()=>{
+      conn=peer.connect(PREFIX+code,{reliable:true});
+      bindConn();
+      conn.on("open",()=>{ $("onlineStatus").textContent="¡Conectado! Esperando datos…"; });
+    });
+  }catch(e){ $("onlineErr").textContent="Error: "+e; }
+});
+
+function bindConn(){
+  conn.on("data",onMsg);
+  conn.on("close",()=>{ if(!gameOver){ alert("El otro jugador se desconectó."); goHome(); } });
+}
+
+function onMsg(m){
+  if(m.t==="init"){
+    TABLE=m.table.map(i=>POOL[i]);
+    // el invitado es P[0] localmente; su secreto vino en yourSecret. El host es su oponente P[1] (turno inicial del host).
+    let mine=m.yourSecret, opp; do{opp=Math.floor(Math.random()*TABLE.length);}while(opp===mine);
+    P=[{secret:mine,flipped:new Set(),name:"Tú"},{secret:opp,flipped:new Set(),name:"Rival (anfitrión)"}];
+    turn=1; viewer=0; // empieza el anfitrión
+    startGameView();
+  } else if(m.t==="q"){
+    // el rival pregunta sobre MI personaje
+    const yes=QFLAT[m.id].test(TABLE[P[0].secret]);
+    conn.send({t:"a",id:m.id,yes});
+    logLine("op", "🔵 El rival preguntó: «¿"+QFLAT[m.id].label+"?» → le respondiste <b>"+(yes?"SÍ":"NO")+"</b>.");
+  } else if(m.t==="a"){
+    awaiting=false; showAnswer(QFLAT[m.id],m.yes,true);
+  } else if(m.t==="endturn"){
+    turn=0; refreshGame(); logLine("op","🔵 El rival terminó su turno. ¡Te toca!");
+  } else if(m.t==="guess"){
+    const win=(m.id===P[0].secret); // el rival te acusó
+    conn.send({t:"result",win,secret:P[0].secret});
+    endGame(!win, P[0].secret, win?"El rival adivinó tu personaje.":"El rival falló su acusación.");
+  } else if(m.t==="result"){
+    // resultado de MI acusación
+    endGame(m.win, m.secret, m.win?"":"No era ese personaje.");
+  }
+}
+
+/* ===================== PRIVACY (local) ===================== */
+let privCb=null;
+function goPrivacy(){
+  // pantalla para el jugador en turno (local pass&play)
+  const pl=P[turn];
+  $("privTitle").textContent="📱 Turno de "+pl.name;
+  $("privText").textContent="Pasa el dispositivo a "+pl.name+". Cuando lo tengas tú, toca continuar.";
+  $("privFace").classList.add("hidden"); $("privName").classList.add("hidden");
+  $("privBtn").textContent="Soy "+pl.name+", ver mi tablero";
+  privCb=()=>{ viewer=turn; startGameView(); };
+  showScreen("privacy");
+}
+$("privBtn").addEventListener("click",()=>{ const f=privCb; privCb=null; if(f)f(); });
+
+/* ===================== GAME VIEW ===================== */
+function startGameView(){ buildQuestions(); buildBoard(); $("log").innerHTML=""; refreshGame(); showScreen("game"); 
+  if(MODE==="cpu") logLine("me","Te toca primero. Haz una pregunta para descubrir el personaje de la máquina.");
+}
+
+function buildQuestions(){
+  $("qgrid").innerHTML="";
+  QSECTIONS.forEach((sec,si)=>{
+    const wrap=document.createElement("div"); wrap.className="qsection";
+    const h=document.createElement("h4"); h.textContent=sec.title; h.onclick=()=>wrap.classList.toggle("collapsed"); wrap.appendChild(h);
+    const g=document.createElement("div"); g.className="qgrid";
+    sec.qs.forEach(q=>{ const b=document.createElement("button"); b.className="q"; b.textContent="¿"+q.label+"?"; b.dataset.qid=q.id;
+      b.onclick=()=>humanAsk(q,b); g.appendChild(b); });
+    wrap.appendChild(g); $("qgrid").appendChild(wrap);
+  });
+}
+function buildBoard(){
+  $("board").innerHTML="";
+  TABLE.forEach((c,i)=>{ const card=document.createElement("div"); card.className="card"; card.dataset.i=i;
+    card.innerHTML=`<div class="card-inner"><div class="face">${drawFace(c,i)}<div class="name">${c.name}</div></div><div class="back"><span>?</span></div></div>`;
+    card.onclick=()=>onCardClick(i); $("board").appendChild(card); });
+}
+
+function myTurn(){ return turn===viewer; } // en cpu/online viewer=0 siempre; en local viewer=turn al ver
+function refreshGame(){
+  // marca de turno
+  const mine = (MODE==="local") ? true : (turn===0);
+  const flag=$("turnFlag");
+  if(MODE==="local"){ flag.className="turnflag you"; flag.textContent="Turno de "+P[turn].name; }
+  else if(turn===0){ flag.className="turnflag you"; flag.textContent="Tu turno"; }
+  else { flag.className="turnflag them"; flag.textContent="Turno del rival"; }
+
+  // tablero del viewer
+  const fl=P[viewer].flipped;
+  [...$("board").children].forEach((card,i)=>card.classList.toggle("down",fl.has(i)));
+  let up=0; TABLE.forEach((_,i)=>{ if(!fl.has(i)) up++; }); $("upcount").textContent=up;
+
+  // panel activo solo si es el turno del que mira y no ha preguntado
+  const canAct = mine;
+  $("panel").classList.toggle("locked", !canAct || askedThisTurn);
+  $("guessBtn").disabled = !canAct;
+  $("endTurnBtn").disabled = !canAct || !askedThisTurn;
+  $("panelLead").innerHTML = canAct ? (askedThisTurn?"Baja las cartas que no coincidan y luego <b>acusa</b> o <b>termina tu turno</b>.":"Es tu turno: haz <b>una</b> pregunta.") : "Espera tu turno…";
+  // reset answer al refrescar turno nuevo
+  // (no borramos si acaba de mostrarse)
+
+  // carta secreta del viewer
+  $("secretCard").innerHTML=drawFace(TABLE[P[viewer].secret],P[viewer].secret)+`<div class="name" style="font-size:11px">${TABLE[P[viewer].secret].name}</div>`;
+  $("secretCard").classList.remove("show"); $("secretHidden").style.display="flex";
+  // marcar asked
+  [...document.querySelectorAll(".q")].forEach(b=>b.classList.remove("asked"));
+}
+
+function onCardClick(i){
+  if(gameOver) return;
+  if(guessMode){ makeGuess(i); return; }
+  if(turn!==viewer && MODE!=="local") return; // solo bajas en tu turno
+  const fl=P[viewer].flipped; const card=$("board").children[i];
+  if(fl.has(i)){ fl.delete(i); card.classList.remove("down"); } else { fl.add(i); card.classList.add("down"); }
+  let up=0; TABLE.forEach((_,j)=>{ if(!fl.has(j)) up++; }); $("upcount").textContent=up;
+}
+
+function humanAsk(q,btn){
+  if(gameOver||askedThisTurn) return;
+  if(!(turn===viewer || MODE==="local")) return;
+  if(MODE==="local" && turn!==viewer) return;
+  askedThisTurn=true; if(btn)btn.classList.add("asked");
+  $("panel").classList.add("locked");
+  if(MODE==="online"){
+    awaiting=true; conn.send({t:"q",id:q.id});
+    logLine("me","🟢 Preguntaste: «¿"+q.label+"?» — esperando respuesta…");
+  } else {
+    const defender=P[1-turn];
+    const yes=q.test(TABLE[defender.secret]);
+    showAnswer(q,yes,false);
+  }
+}
+
+function showAnswer(q,yes,fromNet){
+  const a=$("answer"); a.className="answer show "+(yes?"yes":"no");
+  $("verdict").textContent=yes?"SÍ":"NO";
+  $("answerTxt").textContent=(yes?'Su personaje sí cumple: ':'Su personaje no cumple: ')+'"'+q.label.toLowerCase()+'".';
+  $("autoFlip").onclick=()=>{ const fl=P[viewer].flipped; TABLE.forEach((c,i)=>{ if(q.test(c)!==yes){ fl.add(i); $("board").children[i].classList.add("down"); }});
+    let up=0;TABLE.forEach((_,j)=>{if(!fl.has(j))up++;});$("upcount").textContent=up; };
+  if(fromNet) logLine("me","🟢 Respuesta del rival: <b>"+(yes?"SÍ":"NO")+"</b>.");
+  $("endTurnBtn").disabled=false;
+  $("panelLead").innerHTML="Baja las cartas que no coincidan y luego <b>acusa</b> o <b>termina tu turno</b>.";
+}
+
+/* acusar */
+$("guessBtn").addEventListener("click",()=>{ if(gameOver)return; guessMode=!guessMode; toggleGuess(); });
+$("modeMsg").addEventListener("click",()=>{ if(guessMode){guessMode=false;toggleGuess();} });
+function toggleGuess(){ $("modeMsg").classList.toggle("show",guessMode);
+  $("guessBtn").textContent=guessMode?"Cancelar":"🎯 Acusar";
+  [...$("board").children].forEach(c=>c.classList.toggle("guessing",guessMode)); }
+function makeGuess(i){
+  guessMode=false; toggleGuess();
+  if(MODE==="online"){ conn.send({t:"guess",id:i}); logLine("me","🟢 Acusaste a <b>"+TABLE[i].name+"</b>. Esperando…"); return; }
+  const defender=P[1-turn];
+  const win=(i===defender.secret);
+  endGame(win, defender.secret, win?"":"No era ese personaje.");
+}
+
+/* terminar turno */
+$("endTurnBtn").addEventListener("click",endTurn);
+function endTurn(){
+  if(gameOver) return;
+  $("answer").className="answer"; askedThisTurn=false;
+  if(MODE==="cpu"){ turn=1; refreshGame(); setTimeout(cpuTurn,700); }
+  else if(MODE==="local"){ turn=1-turn; goPrivacy(); }
+  else if(MODE==="online"){ turn=1; conn.send({t:"endturn"}); refreshGame(); logLine("me","🟢 Terminaste tu turno."); }
+}
+
+$("resetFlips").addEventListener("click",()=>{ if(gameOver)return; const fl=P[viewer].flipped; fl.clear();
+  [...$("board").children].forEach(c=>c.classList.remove("down")); let up=TABLE.length;$("upcount").textContent=up; });
+$("revealBtn").addEventListener("click",()=>{ const sc=$("secretCard"); const sh=sc.classList.toggle("show"); $("secretHidden").style.display=sh?"none":"flex"; });
+
+/* ===================== IA ===================== */
+function cpuChoose(){
+  let best=null,bestScore=1e9;
+  QFLAT.forEach(q=>{ if(cpuAsked.has(q.id))return; let y=0; cpuCand.forEach(k=>{if(q.test(TABLE[k]))y++;}); const n=cpuCand.length-y;
+    if(y>0&&n>0){ const sc=Math.abs(y-n); if(sc<bestScore){bestScore=sc;best=q;} } });
+  return best;
+}
+function cpuTurn(){
+  if(gameOver) return;
+  // ¿ya puede acusar?
+  if(cpuCand.length<=1){ cpuGuess(cpuCand[0]); return; }
+  const q=cpuChoose();
+  if(!q){ cpuGuess(cpuCand[Math.floor(Math.random()*cpuCand.length)]); return; }
+  cpuAsked.add(q.id);
+  const yes=q.test(TABLE[P[0].secret]);   // pregunta sobre TU personaje
+  cpuCand=cpuCand.filter(k=>q.test(TABLE[k])===yes);
+  logLine("op","🤖 La máquina pregunta: «¿"+q.label+"?» → le dices <b>"+(yes?"SÍ":"NO")+"</b>. Le quedan <b>"+cpuCand.length+"</b> posibles.");
+  if(cpuCand.length<=1){ setTimeout(()=>cpuGuess(cpuCand[0]),800); }
+  else { turn=0; askedThisTurn=false; refreshGame(); logLine("me","Tu turno otra vez."); }
+}
+function cpuGuess(idx){
+  if(idx==null){ idx=Math.floor(Math.random()*TABLE.length); }
+  const win=(idx===P[0].secret); // ¿la máquina acertó TU personaje?
+  logLine("op","🤖 La máquina acusa: «¡Tu personaje es "+TABLE[idx].name+"!»");
+  // la máquina gana si acierta -> tú pierdes
+  endGame(!win, P[0].secret, win?"La máquina adivinó tu personaje.":"La máquina falló: tu personaje no era ese, ¡sigues tú!");
+  if(!win){ // la máquina falló; el juego sigue para ti (reabrimos)
+    gameOver=false; $("overlay").classList.remove("show"); turn=0; askedThisTurn=false; refreshGame();
+  }
+}
+
+/* ===================== FIN ===================== */
+function logLine(who,html){ const d=document.createElement("div"); d.className=who; d.innerHTML=html; $("log").appendChild(d); $("log").scrollTop=$("log").scrollHeight; }
+function endGame(youWin, revealSecretIdx, extra){
+  gameOver=true; guessMode=false;
+  const c=TABLE[revealSecretIdx];
+  $("modalFace").innerHTML=drawFace(c,revealSecretIdx);
+  const t=$("modalTitle"); 
+  if(youWin){ t.textContent="¡Ganaste! 🎉"; t.className="win"; $("modalText").innerHTML=(extra?extra+" ":"")+"Su personaje era <b>"+c.name+"</b>."; }
+  else { t.textContent="Perdiste 😅"; t.className="lose"; $("modalText").innerHTML=(extra?extra+" ":"")+"El personaje en juego era <b>"+c.name+"</b>."; }
+  $("overlay").classList.add("show");
+}
+$("playAgain").addEventListener("click",()=>{
+  $("overlay").classList.remove("show"); gameOver=false; askedThisTurn=false; guessMode=false;
+  if(MODE==="online"){ goHome(); return; } // re-emparejar
+  newTableAndSecrets();
+  if(MODE==="cpu"){ P[1].name="La máquina"; cpuCand=[...Array(TABLE.length).keys()]; cpuAsked=new Set(); turn=0; viewer=0; startGameView(); }
+  else { P[0].name="Jugador 1"; P[1].name="Jugador 2"; turn=0; viewer=0; goPrivacy(); }
+});
+
+showScreen("home");
+</script>
+</body>
+</html>
